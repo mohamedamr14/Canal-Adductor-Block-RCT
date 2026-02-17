@@ -1,0 +1,72 @@
+rct$grp<-as.factor(rct$grp)
+levels(rct$grp)
+library(brms)
+library(tidyverse)
+library(posterior)
+rct$log_MME <- log(rct$MME + 0.5)
+fit <- brm(
+  data = rct,
+  formula = log_MME ~  grp + dex + age,
+  family = gaussian(),
+  prior = c(
+    prior(normal(0, 1), class = "b"),          # regression coefficients
+    prior(normal(0, 1), class = "Intercept"),  # intercept
+    prior(exponential(1), class = "sigma")     # residual SD
+  ),
+  chains = 4,
+  cores = 4,
+  iter = 4000,
+  seed = 123
+)
+fit
+plot(fit)
+##-------------------------
+##plot
+coef_df <- as.data.frame(fixef(fit, probs = c(0.025, 0.975))) %>%
+  tibble::rownames_to_column("term") %>%
+  filter(term %in% c("grpB", "grpC", "grpD")) %>%
+  mutate(
+    group = recode(term,
+                   "grpB" = "Group B vs A",
+                   "grpC" = "Group C vs A",
+                   "grpD" = "Group D vs A")
+  )
+coef_df_exp <- coef_df %>%
+  mutate(
+    Estimate = exp(Estimate),
+    Q2.5 = exp(Q2.5),
+    Q97.5 = exp(Q97.5)
+  )
+ggplot(coef_df_exp, aes(x = Estimate, y = group)) +
+  geom_vline(xintercept = 1, linetype = "dashed") +
+  geom_point(size = 3) +
+  geom_errorbarh(
+    aes(xmin = Q2.5, xmax = Q97.5),
+    height = 0.2
+  ) +
+  scale_x_log10() +
+  labs(
+    x = "Ratio of MME (vs Group A)",
+    y = "",
+    title = "Relative Opioid Consumption by Group",
+    subtitle = "Posterior means with 95% credible intervals"
+  ) +
+  theme_minimal(base_size = 13)
+##----------------------------------------------------
+## Min Pain model
+rct$log_min <- log(rct$min_pain_24 + 0.5)
+mi <- brm(
+  data = rct,
+  formula = log_min ~  grp + dex + age,
+  family = gaussian(),
+  prior = c(
+    prior(normal(0, 1), class = "b"),          # regression coefficients
+    prior(normal(0, 1), class = "Intercept"),  # intercept
+    prior(exponential(1), class = "sigma")     # residual SD
+  ),
+  chains = 4,
+  cores = 4,
+  iter = 4000,
+  seed = 123
+)
+       mi
